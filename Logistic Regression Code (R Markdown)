@@ -1,0 +1,105 @@
+```{r}
+# Logistic Regression Formulation 
+
+# Load packages
+install.packages("readxl")  
+library(readxl)
+
+# Dataset
+data <- read_excel(file.choose(),
+                   sheet = "satisfaction_v2")
+
+dim(data)
+head(data)
+
+# Satisfaction Variable
+data$satisfied <- ifelse(
+  data$satisfaction_v2 == "satisfied", 1, 0)
+
+# Age groups
+data$age_group <- cut(
+  data$Age,
+  breaks = c(-Inf, 17, 24, 34, 44, 54, 64, 74, Inf),
+  labels = c(
+    "Under 18",
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54",
+    "55-64",
+    "65-74",
+    "75+"
+  ),
+  right = TRUE
+)
+
+# Age groups
+data$age_group <- factor(
+  data$age_group,
+  levels = c(
+    "Under 18",
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54",
+    "55-64",
+    "65-74",
+    "75+"
+  )
+)
+
+# Satisfaction statistics by age group
+library(dplyr)
+age_summary <- data %>%
+  group_by(age_group) %>%
+  summarize(n = n(), Satisfied = sum(satisfied), Rate = mean(satisfied),
+    .groups = "drop"
+  )
+
+print(age_summary)
+
+# Categorical logistic regression model
+logistic_model <- glm(satisfied ~ age_group, data = data, 
+                      family = binomial(link = "logit"))
+
+# Regression results
+summary(logistic_model)
+
+# Predicted satisfaction probabilities by age group
+prediction_data <- data.frame(
+  age_group = factor(
+    levels(data$age_group),
+    levels = levels(data$age_group)
+  )
+)
+
+predicted_probabilities <- predict(
+  logistic_model,
+  newdata = prediction_data,
+  type = "response"
+)
+
+# Final results table
+results <- data.frame(
+  Age_Group = levels(data$age_group),
+  Model_Probability = predicted_probabilities
+)
+
+results <- results %>%
+  left_join(age_summary, by = c("Age_Group" = "age_group"))
+
+# Rounded probabilities to four decimal places
+results$Model_Probability <- round(
+  results$Model_Probability, 4
+)
+results$Rate <- round(results$Rate, 4)
+
+# Final results
+print(results)
+
+write.csv(
+  results,
+  "logistic_regression_results.csv",
+  row.names = FALSE
+)
+```
